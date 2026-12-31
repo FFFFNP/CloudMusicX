@@ -1,0 +1,53 @@
+name: CloudMusicX icon appearances
+on:
+  push:
+    branches: ['cloudtone-build-ui101icons']
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: xcode-27
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export both iOS icon appearances with Icon Composer
+        continue-on-error: true
+        run: |
+          mkdir -p images
+          ictool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+          "$ictool" --help || true
+          for mode in Default Dark; do
+            "$ictool" CloudTone/RedNote.icon --export-image --output-file "$PWD/images/$mode.png" --platform iOS --rendition "$mode" --width 512 --height 512 --scale 1
+          done
+      - name: Prepare the isolated UI test target
+        run: |
+          set -euo pipefail
+          plutil -convert xml1 -o project.xml CloudTone.xcodeproj/project.pbxproj
+          python3 Tests/configure_preview.py
+          phone=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,ds in reversed(list(json.load(sys.stdin)["devices"].items())) if "iOS-27" in k for d in ds if d["name"]=="iPhone Air"))')
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing -scheme LibraryChecks -project CloudTone.xcodeproj -configuration Debug -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$phone" COMPILER_INDEX_STORE_ENABLE=NO -derivedDataPath "$RUNNER_TEMP/DD" -quiet
+          xcrun assetutil --info "$RUNNER_TEMP/DD/Build/Products/Debug-iphonesimulator/CloudTone.app/Assets.car" > images/assets.json
+      - name: Verify light and dark settings on iPhone Air
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$PHONE" -b
+          for mode in light dark; do
+            xcrun simctl ui "$PHONE" appearance "$mode"
+            xcodebuild test-without-building -scheme LibraryChecks -project CloudTone.xcodeproj -configuration Debug -sdk iphonesimulator \
+              -destination "platform=iOS Simulator,id=$PHONE" -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/DD" \
+              -resultBundlePath "$RUNNER_TEMP/$mode.xcresult" -test-timeouts-enabled YES -default-test-execution-time-allowance 180
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$mode.xcresult" --output-path "$RUNNER_TEMP/$mode"
+            shot=$(python3 -c 'import json,sys;print(next(a["exportedFileName"] for case in json.load(open(sys.argv[1])) for a in case["attachments"] if a["suggestedHumanReadableName"].startswith("View-")))' "$RUNNER_TEMP/$mode/manifest.json")
+            cp "$RUNNER_TEMP/$mode/$shot" "images/settings-$mode.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: UI-Checks
+          path: images/
+          if-no-files-found: warn
+          retention-days: 2
