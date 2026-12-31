@@ -1,19 +1,42 @@
 {
-  "fill": {
-    "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-  },
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+      }
+    }
+  ],
   "groups": [
     {
       "layers": [
         {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ],
           "glass": false,
           "image-name": "Notes.svg",
-          "name": "Black Acrylic"
+          "name": "CloudMusicX"
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.28
+        "opacity": 0
       },
       "translucency": {
         "enabled": false,
